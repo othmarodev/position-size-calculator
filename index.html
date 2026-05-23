@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Pro position-size calculator + full trade planner. Live FX + crypto + metals prices, multi-currency account, leverage/margin, direction & R:R target, auto-calculated Entry / SL / TP ready to paste into your broker." />
+  <meta name="theme-color" content="#0A0A0A" />
+  <title>Position Size Calculator + Trade Planner</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // TraderLoft Industrial NYC palette — concrete, steel, golden hour, cyan, coral.
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        screens: { 'xs':'400px','sm':'640px','md':'768px','lg':'1024px','xl':'1280px','2xl':'1536px' },
+        extend: {
+          colors: {
+            concrete: { 950:'#0A0A0A', 900:'#0F0F10', 800:'#16161A', 700:'#1E1E22', 600:'#2A2A30' },
+            steel:    { 600:'#54545E', 500:'#6B6B75', 400:'#8A8A95', 300:'#A8A8B2', 200:'#C8C8D0', 100:'#E2E2E8' },
+            gold:     { DEFAULT:'#D4A857', 400:'#DEB55F', 500:'#D4A857', 600:'#B88E3F', 700:'#8C6B2F' },
+            coral:    { DEFAULT:'#F87171', 400:'#F87171' },
+          },
+          fontFamily: {
+            display: ['"Inter"','system-ui','sans-serif'],
+            sans:    ['"Inter"','system-ui','sans-serif'],
+            mono:    ['"JetBrains Mono"','"SF Mono"','ui-monospace','monospace'],
+          },
+          fontSize: {
+            'display-xl': ['clamp(2rem, 5.5vw, 5rem)', { lineHeight:'1.0', letterSpacing:'-0.035em' }],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root { --tl-rail: clamp(1rem, 4vw, 2.5rem); }
+    html, body { background: #0A0A0A; color: #E2E2E8; font-family: 'Inter', system-ui, sans-serif; }
+    body {
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 0%, rgba(212, 168, 87, 0.06) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 50% at 80% 100%, rgba(93, 227, 255, 0.04) 0%, transparent 70%),
+        #0A0A0A;
+      min-height: 100vh;
+    }
+
+    /* tl-rail: centered max-width container with horizontal padding */
+    .tl-rail { max-width: 1200px; margin-left: auto; margin-right: auto; padding-left: var(--tl-rail); padding-right: var(--tl-rail); }
+    /* tl-eyebrow: small gold uppercase label */
+    .tl-eyebrow { font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.22em; color: #B88E3F; font-size: 0.72rem; font-weight: 600; }
+    /* tl-rule: hairline gold divider */
+    .tl-rule { height: 1px; background: linear-gradient(90deg, transparent, rgba(212, 168, 87, 0.35), transparent); }
+    /* tl-card: architectural card with concrete bg + subtle border */
+    .tl-card { position: relative; border-radius: 2px; transition: all 0.3s ease; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.15)), #0F0F10; border: 1px solid rgba(255,255,255,0.06); }
+    .tl-card:hover { border-color: rgba(212,168,87,0.25); }
+
+    /* Mobile tight headlines */
+    @media (max-width: 640px) { .tl-mobile-tight { letter-spacing: -0.04em; } }
+
+    /* Pulse animation for live data dots */
+    .ps-pulse { animation: ps-pulse 0.6s ease-out; }
+    @keyframes ps-pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); transform: scale(1); }
+      50%  { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); transform: scale(1.4); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); transform: scale(1); }
+    }
+    /* Card flash on update */
+    .ps-flash-card { animation: ps-flash-card 0.9s ease-out; }
+    @keyframes ps-flash-card {
+      0%   { background-color: rgba(212, 168, 87, 0.18); border-color: rgba(212, 168, 87, 0.55); }
+      100% { background-color: rgba(10, 10, 10, 0.6); }
+    }
+    .ps-flash-card-strong { animation: ps-flash-card-strong 1.1s ease-out; }
+    @keyframes ps-flash-card-strong {
+      0%   { background-color: rgba(52, 211, 153, 0.25); border-color: rgba(52, 211, 153, 0.7); transform: scale(1.015); }
+      50%  { background-color: rgba(52, 211, 153, 0.12); }
+      100% { background-color: rgba(10, 10, 10, 0.6); transform: scale(1); }
+    }
+
+    /* Hide number input spinners */
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+
+    /* Lang toggle */
+    .lang-btn { padding: 6px 14px; border: 0; background: transparent; color: #8A8A95; font: 600 0.72rem/1 'JetBrains Mono', monospace; cursor: pointer; border-radius: 999px; letter-spacing: 0.1em; transition: all 0.2s; }
+    .lang-btn.active { background: #D4A857; color: #0A0A0A; }
+    .lang-btn:hover:not(.active) { color: #E2E2E8; }
+  </style>
+</head>
+<body>
+
+  <!-- Topbar: brand + language toggle -->
+  <header class="tl-rail pt-6 sm:pt-8 flex justify-between items-center">
+    <div class="flex items-center gap-3 font-bold text-base">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-gold shadow-[0_0_12px_rgba(212,168,87,0.5)]"></span>
+      <span class="text-steel-100">Position Calc</span>
+    </div>
+    <div class="flex gap-1 bg-concrete-900 p-1 rounded-full border border-white/[0.06]">
+      <button class="lang-btn active" data-lang="es">ES</button>
+      <button class="lang-btn"        data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <section class="tl-rail pt-12 sm:pt-16 pb-16 sm:pb-20 max-w-6xl mx-auto">
+
+    <!-- Header -->
+    <div class="tl-eyebrow text-gold-500" data-i18n="ps.eyebrow">CALCULADORA + TRADE PLANNER</div>
+    <h1 class="mt-3 sm:mt-4 font-display font-bold text-3xl sm:text-display-xl tl-mobile-tight text-steel-100 leading-tight" data-i18n="ps.title">
+      Posición + Trade Planner
+    </h1>
+    <p class="mt-4 sm:mt-5 max-w-3xl text-[0.95rem] sm:text-base text-steel-300 leading-relaxed" data-i18n="ps.tagline">
+      Plan completo de orden: balance, dirección, R:R y stop → te entrega Entry · SL · TP listos para pegar en tu broker. Precios en vivo (FX + Crypto), múltiples monedas de cuenta, margen por leverage, R:R con clasificación de edge.
+    </p>
+
+    <!-- Live price status banner -->
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 bg-concrete-950/60 border border-white/[0.06] rounded-sm px-4 py-2.5">
+      <div class="flex items-center gap-3 flex-wrap text-[0.7rem] font-mono">
+        <span id="psFxStatus" class="inline-flex items-center gap-1.5">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-steel-500" id="psFxDot"></span>
+          <span class="text-steel-400">FX:</span>
+          <span class="text-steel-300" id="psFxLabel" data-i18n="ps.loading">cargando...</span>
+        </span>
+        <span class="text-steel-600">·</span>
+        <span id="psCryptoStatus" class="inline-flex items-center gap-1.5">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-steel-500" id="psCryptoDot"></span>
+          <span class="text-steel-400">Crypto:</span>
+          <span class="text-steel-300" id="psCryptoLabel" data-i18n="ps.loading">cargando...</span>
+          <span class="text-steel-600 hidden" id="psCryptoLive">·</span>
+          <span class="text-emerald-400 font-mono text-[0.6rem] uppercase tracking-[0.18em] hidden" id="psCryptoLiveDot">LIVE</span>
+        </span>
+        <span class="text-steel-600">·</span>
+        <span id="psMetalsStatus" class="inline-flex items-center gap-1.5">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-steel-500" id="psMetalsDot"></span>
+          <span class="text-steel-400">Metals:</span>
+          <span class="text-steel-300" id="psMetalsLabel" data-i18n="ps.loading">cargando...</span>
+          <span class="text-steel-600 hidden" id="psMetalsLive">·</span>
+          <span class="text-emerald-400 font-mono text-[0.6rem] uppercase tracking-[0.18em] hidden" id="psMetalsLiveDot">LIVE</span>
+          <span class="text-amber-400 font-mono text-[0.6rem] uppercase tracking-[0.18em] hidden" id="psMetalsClosed" data-i18n="ps.marketClosed">MERCADO CERRADO</span>
+        </span>
+      </div>
+      <button id="psRefresh" type="button" class="font-mono text-[0.62rem] uppercase tracking-[0.2em] text-steel-300 hover:text-gold border border-white/10 hover:border-gold/40 px-2.5 py-1 rounded-sm transition-colors">
+        <span data-i18n="ps.refresh">Refrescar</span>
+      </button>
+    </div>
+
+    <div class="tl-rule my-8 sm:my-10"></div>
+
+    <!-- INPUTS panel -->
+    <div class="tl-card p-5 sm:p-6 md:p-8">
+      <!-- Row 1: Account + Risk + Leverage -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.balance">Balance de Cuenta</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <span id="psCurSym" class="font-mono text-steel-500 text-sm">$</span>
+            <input id="psBalance" type="number" value="10000" min="1" max="100000000" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none" />
+          </div>
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.acctCur">Moneda</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <select id="psAcctCurr" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none appearance-none cursor-pointer">
+              <option value="USD" selected>USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>
+              <option value="CHF">CHF</option><option value="JPY">JPY</option><option value="AUD">AUD</option>
+              <option value="CAD">CAD</option><option value="NZD">NZD</option>
+            </select>
+            <span class="font-mono text-steel-500 text-[0.7rem]">▾</span>
+          </div>
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.risk">Riesgo / Trade</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <span class="font-mono text-steel-500 text-sm">%</span>
+            <input id="psRisk" type="number" value="1" min="0.01" max="100" step="0.1" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none" />
+            <span class="font-mono text-steel-500 text-[0.7rem] uppercase tracking-[0.15em]" data-i18n="ps.riskUnit">cuenta</span>
+          </div>
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.leverage">Leverage</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <select id="psLeverage" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none appearance-none cursor-pointer">
+              <option value="30">1:30</option><option value="50">1:50</option><option value="100" selected>1:100</option>
+              <option value="200">1:200</option><option value="400">1:400</option><option value="500">1:500</option>
+              <option value="1000">1:1000</option>
+            </select>
+            <span class="font-mono text-steel-500 text-[0.7rem]">▾</span>
+          </div>
+        </label>
+      </div>
+
+      <!-- Row 2: Instrument + Direction -->
+      <div class="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.instrument">Instrumento</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <select id="psInstrument" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none appearance-none cursor-pointer">
+              <optgroup label="FX · USD Quote">
+                <option value="EUR/USD" selected>EUR/USD</option><option value="GBP/USD">GBP/USD</option>
+                <option value="AUD/USD">AUD/USD</option><option value="NZD/USD">NZD/USD</option>
+              </optgroup>
+              <optgroup label="FX · JPY">
+                <option value="USD/JPY">USD/JPY</option><option value="EUR/JPY">EUR/JPY</option><option value="GBP/JPY">GBP/JPY</option>
+              </optgroup>
+              <optgroup label="FX · USD Base">
+                <option value="USD/CAD">USD/CAD</option><option value="USD/CHF">USD/CHF</option>
+              </optgroup>
+              <optgroup label="Metals">
+                <option value="XAU/USD">XAU/USD</option><option value="XAG/USD">XAG/USD</option>
+              </optgroup>
+              <optgroup label="Indexes">
+                <option value="US30">US30</option><option value="NDX">NDX</option><option value="SPX500">SPX500</option>
+              </optgroup>
+              <optgroup label="Crypto">
+                <option value="BTC/USD">BTC/USD</option><option value="ETH/USD">ETH/USD</option>
+              </optgroup>
+            </select>
+            <span class="font-mono text-steel-500 text-[0.7rem]">▾</span>
+          </div>
+        </label>
+
+        <div class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.direction">Dirección</span>
+          <div class="flex bg-concrete-950/70 border border-white/10 rounded-sm overflow-hidden h-[42px]">
+            <button type="button" data-dir="long" class="ps-dir-btn flex-1 inline-flex items-center justify-center gap-2 font-mono text-[0.72rem] uppercase tracking-[0.18em] transition-colors bg-emerald-500/15 text-emerald-400">
+              <span aria-hidden="true">↗</span>
+              <span data-i18n="ps.long">Long · Comprar</span>
+            </button>
+            <button type="button" data-dir="short" class="ps-dir-btn flex-1 inline-flex items-center justify-center gap-2 font-mono text-[0.72rem] uppercase tracking-[0.18em] transition-colors text-steel-400 hover:text-coral">
+              <span aria-hidden="true">↘</span>
+              <span data-i18n="ps.short">Short · Vender</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Stop mode + R:R target -->
+      <div class="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+        <div class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.stopMode">Modo de Stop</span>
+          <div class="flex bg-concrete-950/70 border border-white/10 rounded-sm overflow-hidden h-[42px]">
+            <button type="button" data-mode="pips"   class="ps-mode-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] transition-colors bg-gold/15 text-gold" data-i18n="ps.modePips">Pips</button>
+            <button type="button" data-mode="prices" class="ps-mode-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] transition-colors text-steel-400 hover:text-gold" data-i18n="ps.modePrices">Precios</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.rrTarget">R:R Objetivo</span>
+          <div class="flex items-center gap-1">
+            <div class="flex bg-concrete-950/70 border border-white/10 rounded-sm overflow-hidden h-[42px] flex-1">
+              <button type="button" data-rr="1"   class="ps-rr-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] cursor-pointer transition-colors">1:1</button>
+              <button type="button" data-rr="1.5" class="ps-rr-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] cursor-pointer transition-colors border-l border-white/10">1:1.5</button>
+              <button type="button" data-rr="2"   class="ps-rr-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] cursor-pointer transition-colors border-l border-white/10" data-active="1">1:2</button>
+              <button type="button" data-rr="3"   class="ps-rr-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] cursor-pointer transition-colors border-l border-white/10">1:3</button>
+              <button type="button" data-rr="5"   class="ps-rr-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] cursor-pointer transition-colors border-l border-white/10">1:5</button>
+            </div>
+            <input id="psRRCustom" type="number" min="0.1" max="100" step="0.1" placeholder="X" class="w-14 bg-concrete-950/70 border border-white/10 rounded-sm px-2 py-2 text-center text-steel-100 text-[0.85rem] font-mono focus:outline-none focus:border-gold/40 focus:ring-1 focus:ring-gold/30 transition-colors placeholder:text-steel-600" title="Custom R:R" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 4a: Pips mode inputs -->
+      <div id="psPipsMode" class="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.stop">Distancia al Stop</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <span class="font-mono text-steel-500 text-sm">↕</span>
+            <input id="psStopPips" type="number" value="20" min="0.1" max="100000" step="0.1" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none" />
+            <span id="psStopUnit" class="font-mono text-steel-500 text-[0.7rem] uppercase tracking-[0.15em]">pips</span>
+          </div>
+        </label>
+        <div class="flex items-end">
+          <p class="text-[0.78rem] text-steel-400 font-mono leading-relaxed" data-i18n="ps.pipsModeNote">
+            Entry usa precio live actual. TP se deriva del R:R objetivo arriba.
+          </p>
+        </div>
+      </div>
+
+      <!-- Row 4b: Prices mode inputs -->
+      <div id="psPricesMode" class="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 hidden">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.entry">Precio de Entrada</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <span class="font-mono text-steel-500 text-sm">→</span>
+            <input id="psEntryPrice" type="number" placeholder="1.0850" step="any" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none placeholder:text-steel-600" />
+            <button type="button" id="psEntryLive" class="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-steel-500 hover:text-gold transition-colors" data-i18n="ps.useLive">Live</button>
+          </div>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.stopPrice">Precio de Stop</span>
+          <div class="flex items-center gap-2 bg-concrete-950/70 border border-white/10 rounded-sm px-3 py-2.5 focus-within:border-gold/40 focus-within:ring-1 focus-within:ring-gold/30 transition-colors">
+            <span class="font-mono text-steel-500 text-sm">⛔</span>
+            <input id="psStopPrice" type="number" placeholder="1.0830" step="any" class="flex-1 min-w-0 bg-transparent text-steel-100 text-[0.95rem] font-medium focus:outline-none placeholder:text-steel-600" />
+          </div>
+        </label>
+        <div class="flex items-end">
+          <p class="text-[0.78rem] text-steel-400 font-mono leading-relaxed" data-i18n="ps.pricesModeNote">
+            TP se deriva del R:R objetivo. La dirección la determina la posición del stop relativa al entry.
+          </p>
+        </div>
+      </div>
+
+      <!-- Instrument note -->
+      <div id="psNote" class="mt-4 text-[0.78rem] text-steel-400 font-mono leading-relaxed">
+        <span class="text-gold-500" data-i18n="ps.noteLabel">NOTA:</span>
+        <span id="psNoteText">EUR/USD · 1 lot = 100,000 unidades · pip size = 0.0001</span>
+      </div>
+    </div>
+
+    <!-- ORDER PLAN — hero output -->
+    <div class="mt-8 tl-card p-5 sm:p-6 md:p-8 border-gold/20">
+      <div class="flex items-center justify-between flex-wrap gap-3 mb-5">
+        <div>
+          <h2 class="font-display font-semibold text-lg sm:text-xl text-steel-100" data-i18n="ps.planTitle">Plan de la Orden</h2>
+          <p class="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-steel-500" data-i18n="ps.planSubtitle">listo para copiar al broker</p>
+        </div>
+        <button id="psCopyAll" type="button" class="font-mono text-[0.65rem] uppercase tracking-[0.2em] text-gold border border-gold/40 hover:bg-gold/10 px-3 py-1.5 rounded-sm transition-colors">
+          <span data-i18n="ps.copyAll">Copiar plan</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <!-- Entry -->
+        <div id="psPlanEntryCard" class="bg-concrete-950/60 border border-white/[0.08] rounded-sm p-4 sm:p-5 transition-colors">
+          <div class="flex items-center justify-between">
+            <div class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.planEntry">Entry</div>
+            <button type="button" class="ps-copy text-steel-500 hover:text-gold transition-colors" data-target="psPlanEntry" title="Copy">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+          <div id="psPlanEntry" class="mt-2 font-display font-bold text-xl sm:text-2xl text-steel-100 tabular-nums">—</div>
+          <div id="psPlanEntryLabel" class="mt-1 font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500" data-i18n="ps.market">market</div>
+        </div>
+
+        <!-- Stop Loss -->
+        <div id="psPlanSLCard" class="bg-concrete-950/60 border border-coral/20 rounded-sm p-4 sm:p-5 transition-colors">
+          <div class="flex items-center justify-between">
+            <div class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-coral" data-i18n="ps.planSL">Stop Loss</div>
+            <button type="button" class="ps-copy text-steel-500 hover:text-coral transition-colors" data-target="psPlanSL" title="Copy">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+          <div id="psPlanSL" class="mt-2 font-display font-bold text-xl sm:text-2xl text-coral tabular-nums">—</div>
+          <div id="psPlanSLLabel" class="mt-1 font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500">— pips</div>
+        </div>
+
+        <!-- Take Profit -->
+        <div id="psPlanTPCard" class="bg-concrete-950/60 border border-emerald-500/20 rounded-sm p-4 sm:p-5 transition-colors">
+          <div class="flex items-center justify-between">
+            <div class="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-emerald-400" data-i18n="ps.planTP">Take Profit</div>
+            <button type="button" class="ps-copy text-steel-500 hover:text-emerald-400 transition-colors" data-target="psPlanTP" title="Copy">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+          <div id="psPlanTP" class="mt-2 font-display font-bold text-xl sm:text-2xl text-emerald-400 tabular-nums">—</div>
+          <div id="psPlanTPLabel" class="mt-1 font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500">— pips</div>
+        </div>
+      </div>
+
+      <!-- Visual price ladder -->
+      <div class="mt-6 relative">
+        <div class="font-mono text-[0.58rem] uppercase tracking-[0.22em] text-steel-500 mb-2" data-i18n="ps.ladderTitle">Vista relativa</div>
+        <div id="psLadder" class="relative h-12 bg-concrete-950/60 border border-white/[0.06] rounded-sm overflow-hidden">
+          <div id="psLadderRisk"   class="absolute top-0 bottom-0 bg-coral/10" style="left:0%; right:0%;"></div>
+          <div id="psLadderReward" class="absolute top-0 bottom-0 bg-emerald-500/10" style="left:0%; right:0%;"></div>
+          <div id="psLadderSL"     class="absolute top-0 bottom-0 w-px bg-coral" style="left:0%;">
+            <div class="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[0.55rem] uppercase tracking-[0.18em] text-coral whitespace-nowrap">SL</div>
+          </div>
+          <div id="psLadderEntry"  class="absolute top-0 bottom-0 w-px bg-gold" style="left:50%;">
+            <div class="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[0.55rem] uppercase tracking-[0.18em] text-gold whitespace-nowrap" data-i18n="ps.entry">Entry</div>
+          </div>
+          <div id="psLadderTP"     class="absolute top-0 bottom-0 w-px bg-emerald-400" style="left:100%;">
+            <div class="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[0.55rem] uppercase tracking-[0.18em] text-emerald-400 whitespace-nowrap">TP</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk metrics -->
+    <div class="mt-8 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div class="tl-card p-4 sm:p-5">
+        <div class="font-mono text-[0.58rem] sm:text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.risked">Cantidad en Riesgo</div>
+        <div id="psResRisk" class="mt-2 font-display font-bold text-xl sm:text-2xl text-coral tabular-nums">$0.00</div>
+        <div id="psResRiskPct" class="mt-1 font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500">0% del balance</div>
+      </div>
+      <div class="tl-card p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[0.58rem] sm:text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.lots">Lot Size</span>
+          <button id="psLotsReset" type="button" class="hidden font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500 hover:text-gold transition-colors" data-i18n="ps.lotsReset" title="Volver a cálculo automático">↺ auto</button>
+        </div>
+        <input id="psResLots" type="number" min="0" step="0.01" value="0.00" class="mt-2 w-full bg-transparent font-display font-bold text-xl sm:text-2xl text-gold tabular-nums focus:outline-none focus:text-emerald-400 transition-colors appearance-none" inputmode="decimal" />
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500" data-i18n="ps.lotsLabel">lots estándar</span>
+          <span id="psLotsMode" class="font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-600">auto</span>
+        </div>
+      </div>
+      <div class="tl-card p-4 sm:p-5">
+        <div class="font-mono text-[0.58rem] sm:text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.potentialProfit">Ganancia Potencial</div>
+        <div id="psResProfit" class="mt-2 font-display font-bold text-xl sm:text-2xl text-emerald-400 tabular-nums">$0.00</div>
+        <div id="psResProfitPct" class="mt-1 font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500">0% del balance</div>
+      </div>
+      <div class="tl-card p-4 sm:p-5">
+        <div class="font-mono text-[0.58rem] sm:text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.pipValue">Valor por Pip</div>
+        <div id="psResPipValue" class="mt-2 font-display font-bold text-xl sm:text-2xl text-steel-100 tabular-nums">$0.00</div>
+        <div class="mt-1 font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500" data-i18n="ps.pipValueLabel">por 1 lot · moneda cuenta</div>
+      </div>
+      <div class="tl-card p-4 sm:p-5">
+        <div class="font-mono text-[0.58rem] sm:text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.units">Unidades</div>
+        <div id="psResUnits" class="mt-2 font-display font-bold text-xl sm:text-2xl text-steel-100 tabular-nums">0</div>
+      </div>
+      <div class="tl-card p-4 sm:p-5">
+        <div class="font-mono text-[0.58rem] sm:text-[0.6rem] uppercase tracking-[0.22em] text-steel-400" data-i18n="ps.margin">Margen Requerido</div>
+        <div id="psResMargin" class="mt-2 font-display font-bold text-xl sm:text-2xl text-steel-100 tabular-nums">$0.00</div>
+        <div id="psResMarginPct" class="mt-1 font-mono text-[0.55rem] uppercase tracking-[0.2em] text-steel-500">0% del balance</div>
+      </div>
+    </div>
+
+    <!-- Mini lot breakdown -->
+    <div class="mt-6 tl-card p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-mono text-[0.65rem] sm:text-[0.7rem] uppercase tracking-[0.22em] text-steel-300" data-i18n="ps.breakdown">Desglose por tipo de lot</h2>
+        <span id="psNotional" class="font-mono text-[0.65rem] uppercase tracking-[0.2em] text-steel-500 tabular-nums">Notional: —</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div class="bg-concrete-950/60 border border-white/[0.06] rounded-sm p-3 sm:p-4">
+          <div class="font-mono text-[0.58rem] uppercase tracking-[0.2em] text-steel-500" data-i18n="ps.std">Standard (1.0)</div>
+          <div id="psBdStd" class="mt-1.5 font-display font-semibold text-base sm:text-lg text-steel-100 tabular-nums">0.00 lots</div>
+        </div>
+        <div class="bg-concrete-950/60 border border-white/[0.06] rounded-sm p-3 sm:p-4">
+          <div class="font-mono text-[0.58rem] uppercase tracking-[0.2em] text-steel-500" data-i18n="ps.mini">Mini (0.1)</div>
+          <div id="psBdMini" class="mt-1.5 font-display font-semibold text-base sm:text-lg text-steel-100 tabular-nums">0.0 mini-lots</div>
+        </div>
+        <div class="bg-concrete-950/60 border border-white/[0.06] rounded-sm p-3 sm:p-4">
+          <div class="font-mono text-[0.58rem] uppercase tracking-[0.2em] text-steel-500" data-i18n="ps.micro">Micro (0.01)</div>
+          <div id="psBdMicro" class="mt-1.5 font-display font-semibold text-base sm:text-lg text-steel-100 tabular-nums">0 micro-lots</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formula -->
+    <div class="mt-8 tl-card p-5 sm:p-6 md:p-8">
+      <h2 class="font-display font-semibold text-base sm:text-lg text-steel-100" data-i18n="ps.howTitle">Cómo se calcula</h2>
+      <pre class="mt-4 bg-concrete-950/60 border border-white/[0.06] rounded-sm p-4 overflow-x-auto text-[0.82rem] sm:text-[0.88rem] text-gold-500 font-mono leading-relaxed">
+Riesgo $     = Balance × (Riesgo% / 100)
+Entry        = Precio market actual (live feed)
+SL price     = Entry ∓ (Stop pips × Pip Size)         [- para Long, + para Short]
+TP price     = Entry ± (Stop pips × Pip Size × R:R)   [+ para Long, - para Short]
+Pip Value $  = Lot × Pip Size × Conv(quote → cuenta)
+Lot Size     = Riesgo $ / (Stop pips × Pip Value $)
+Margen       = (Unidades × Entry) / Leverage
+Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
+      <p class="mt-4 text-steel-400 text-[0.85rem] sm:text-[0.9rem] leading-relaxed" data-i18n="ps.howNote">
+        FX desde Frankfurter (ECB, actualización diaria). Crypto desde Binance + CoinGecko (polling cada 10s). Metales desde goldprice.org / Gemini / Kraken. Índices con estimación constante - verificá specs broker.
+      </p>
+    </div>
+
+    <p class="mt-8 text-steel-500 text-[0.8rem] sm:text-[0.85rem] leading-relaxed max-w-3xl" data-i18n="ps.disclaimer">
+      Herramienta de planeación, no asesoramiento financiero. Los precios live tienen un delay leve respecto al precio de ejecución en tu broker. Validá specs y precios exactos antes de enviar la orden.
+    </p>
+
+    <!-- Footer -->
+    <footer class="mt-16 pt-6 border-t border-white/[0.06] text-center text-steel-500 text-[0.8rem]">
+      <p>
+        <span data-i18n="footer">Open-source · MIT License · Built by</span>
+        <a href="https://othmaro.dev" target="_blank" rel="noopener" class="text-gold hover:underline">Othmaro Fallas</a>
+        🇨🇷 · <a href="https://github.com/othmarodev/position-size-calculator" target="_blank" rel="noopener" class="text-gold hover:underline">Source on GitHub</a> · Extracted from <a href="https://traderloft.com" target="_blank" rel="noopener" class="text-gold hover:underline">TraderLoft</a>
+      </p>
+    </footer>
+
+  </section>
+
+  <!-- i18n dictionary + calculator logic -->
+  <script>
+    // ============================================================
+    //  i18n
+    // ============================================================
+    const I18N = {
+      es: {
+        'ps.eyebrow':'CALCULADORA + TRADE PLANNER',
+        'ps.title':'Posición + Trade Planner',
+        'ps.tagline':'Plan completo de orden: balance, dirección, R:R y stop → te entrega Entry · SL · TP listos para pegar en tu broker. Precios en vivo (FX + Crypto + Metales), múltiples monedas de cuenta, margen por leverage.',
+        'ps.loading':'cargando...','ps.refresh':'Refrescar','ps.marketClosed':'MERCADO CERRADO',
+        'ps.balance':'Balance de Cuenta','ps.acctCur':'Moneda','ps.risk':'Riesgo / Trade','ps.riskUnit':'cuenta',
+        'ps.leverage':'Leverage','ps.instrument':'Instrumento','ps.direction':'Dirección',
+        'ps.long':'Long · Comprar','ps.short':'Short · Vender',
+        'ps.stopMode':'Modo de Stop','ps.modePips':'Pips','ps.modePrices':'Precios','ps.rrTarget':'R:R Objetivo',
+        'ps.stop':'Distancia al Stop','ps.entry':'Precio de Entrada','ps.stopPrice':'Precio de Stop','ps.useLive':'Live',
+        'ps.pipsModeNote':'Entry usa precio live actual. TP se deriva del R:R objetivo arriba.',
+        'ps.pricesModeNote':'TP se deriva del R:R objetivo. La dirección se autodetecta de la posición del stop relativa al entry.',
+        'ps.noteLabel':'NOTA:','ps.planTitle':'Plan de la Orden','ps.planSubtitle':'listo para copiar al broker',
+        'ps.copyAll':'Copiar plan','ps.copied':'✓ Copiado',
+        'ps.planEntry':'Entry','ps.planSL':'Stop Loss','ps.planTP':'Take Profit','ps.market':'market',
+        'ps.ladderTitle':'Vista relativa',
+        'ps.risked':'Cantidad en Riesgo','ps.lots':'Lot Size','ps.lotsLabel':'lots estándar','ps.lotsReset':'↺ auto',
+        'ps.potentialProfit':'Ganancia Potencial','ps.pipValue':'Valor por Pip','ps.pipValueLabel':'por 1 lot · moneda cuenta',
+        'ps.units':'Unidades','ps.margin':'Margen Requerido',
+        'ps.breakdown':'Desglose por tipo de lot','ps.std':'Standard (1.0)','ps.mini':'Mini (0.1)','ps.micro':'Micro (0.01)',
+        'ps.howTitle':'Cómo se calcula',
+        'ps.howNote':'FX desde Frankfurter (ECB, actualización diaria). Crypto desde Binance + CoinGecko (polling cada 10s). Metales desde goldprice.org / Gemini / Kraken. Índices con estimación constante.',
+        'ps.disclaimer':'Herramienta de planeación, no asesoramiento financiero. Los precios live tienen un delay leve respecto al precio de ejecución en tu broker.',
+        'footer':'Open-source · Licencia MIT · Hecho por',
+      },
+      en: {
+        'ps.eyebrow':'CALCULATOR + TRADE PLANNER',
+        'ps.title':'Position + Trade Planner',
+        'ps.tagline':'Complete order plan: balance, direction, R:R and stop → outputs Entry · SL · TP ready to paste into your broker. Live FX + Crypto + Metals prices, multi-currency accounts, leverage / margin.',
+        'ps.loading':'loading...','ps.refresh':'Refresh','ps.marketClosed':'MARKET CLOSED',
+        'ps.balance':'Account Balance','ps.acctCur':'Currency','ps.risk':'Risk / Trade','ps.riskUnit':'account',
+        'ps.leverage':'Leverage','ps.instrument':'Instrument','ps.direction':'Direction',
+        'ps.long':'Long · Buy','ps.short':'Short · Sell',
+        'ps.stopMode':'Stop Mode','ps.modePips':'Pips','ps.modePrices':'Prices','ps.rrTarget':'R:R Target',
+        'ps.stop':'Stop Distance','ps.entry':'Entry Price','ps.stopPrice':'Stop Price','ps.useLive':'Live',
+        'ps.pipsModeNote':'Entry uses current live price. TP derives from R:R target above.',
+        'ps.pricesModeNote':'TP derives from R:R target. Direction is auto-detected from SL position relative to entry.',
+        'ps.noteLabel':'NOTE:','ps.planTitle':'Order Plan','ps.planSubtitle':'ready to paste into broker',
+        'ps.copyAll':'Copy plan','ps.copied':'✓ Copied',
+        'ps.planEntry':'Entry','ps.planSL':'Stop Loss','ps.planTP':'Take Profit','ps.market':'market',
+        'ps.ladderTitle':'Relative view',
+        'ps.risked':'Amount at Risk','ps.lots':'Lot Size','ps.lotsLabel':'standard lots','ps.lotsReset':'↺ auto',
+        'ps.potentialProfit':'Potential Profit','ps.pipValue':'Pip Value','ps.pipValueLabel':'per 1 lot · account ccy',
+        'ps.units':'Units','ps.margin':'Margin Required',
+        'ps.breakdown':'Breakdown by lot type','ps.std':'Standard (1.0)','ps.mini':'Mini (0.1)','ps.micro':'Micro (0.01)',
+        'ps.howTitle':'How it works',
+        'ps.howNote':'FX from Frankfurter (ECB, daily refresh). Crypto from Binance + CoinGecko (10s polling). Metals from goldprice.org / Gemini / Kraken. Indexes use constant estimates.',
+        'ps.disclaimer':'Planning tool, not financial advice. Live prices have slight delay vs your broker execution price.',
+        'footer':'Open-source · MIT License · Built by',
+      },
+    };
+    let currentLang = 'es';
+    function applyLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      const dict = I18N[lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+      if (typeof calc === 'function') calc();
+      updateStatusUI('fx'); updateStatusUI('crypto'); updateStatusUI('metals');
+    }
+    document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => applyLang(btn.dataset.lang)));
+
+    // ============================================================
+    //  Position Size + Trade Planner
+    //  Live FX (Frankfurter) + Crypto (Binance/CoinGecko) + Metals (goldprice/Gemini/Kraken)
+    // ============================================================
+    const INSTRUMENTS = {
+      'EUR/USD': { base:'EUR', quote:'USD', lotSize:100000, pipSize:0.0001, stopUnit:'pips', useLivePrice:true,  fallbackPrice:1.08 },
+      'GBP/USD': { base:'GBP', quote:'USD', lotSize:100000, pipSize:0.0001, stopUnit:'pips', useLivePrice:true,  fallbackPrice:1.27 },
+      'AUD/USD': { base:'AUD', quote:'USD', lotSize:100000, pipSize:0.0001, stopUnit:'pips', useLivePrice:true,  fallbackPrice:0.67 },
+      'NZD/USD': { base:'NZD', quote:'USD', lotSize:100000, pipSize:0.0001, stopUnit:'pips', useLivePrice:true,  fallbackPrice:0.61 },
+      'USD/JPY': { base:'USD', quote:'JPY', lotSize:100000, pipSize:0.01,   stopUnit:'pips', useLivePrice:true,  fallbackPrice:150  },
+      'EUR/JPY': { base:'EUR', quote:'JPY', lotSize:100000, pipSize:0.01,   stopUnit:'pips', useLivePrice:true,  fallbackPrice:162  },
+      'GBP/JPY': { base:'GBP', quote:'JPY', lotSize:100000, pipSize:0.01,   stopUnit:'pips', useLivePrice:true,  fallbackPrice:190  },
+      'USD/CAD': { base:'USD', quote:'CAD', lotSize:100000, pipSize:0.0001, stopUnit:'pips', useLivePrice:true,  fallbackPrice:1.35 },
+      'USD/CHF': { base:'USD', quote:'CHF', lotSize:100000, pipSize:0.0001, stopUnit:'pips', useLivePrice:true,  fallbackPrice:0.90 },
+      'XAU/USD': { base:'XAU', quote:'USD', lotSize:100,    pipSize:0.10,   stopUnit:'pips', useLivePrice:true,  fallbackPrice:4500 },
+      'XAG/USD': { base:'XAG', quote:'USD', lotSize:5000,   pipSize:0.01,   stopUnit:'pips', useLivePrice:true,  fallbackPrice:75   },
+      'US30':    { base:'US30',quote:'USD', lotSize:1,      pipSize:1,      stopUnit:'pts',  useLivePrice:false, fallbackPrice:42000 },
+      'NDX':     { base:'NDX', quote:'USD', lotSize:1,      pipSize:1,      stopUnit:'pts',  useLivePrice:false, fallbackPrice:20000 },
+      'SPX500':  { base:'SPX', quote:'USD', lotSize:1,      pipSize:1,      stopUnit:'pts',  useLivePrice:false, fallbackPrice:5800  },
+      'BTC/USD': { base:'BTC', quote:'USD', lotSize:1,      pipSize:1,      stopUnit:'$',    useLivePrice:true,  fallbackPrice:67000 },
+      'ETH/USD': { base:'ETH', quote:'USD', lotSize:1,      pipSize:1,      stopUnit:'$',    useLivePrice:true,  fallbackPrice:3500 },
+    };
+    const RATES = { USD:1, EUR:0.92, GBP:0.79, CHF:0.90, JPY:150, AUD:1.50, CAD:1.35, NZD:1.65 };
+    const PAIR_PRICES = {};
+    const CURRENCY_SYMBOLS = { USD:'$', EUR:'€', GBP:'£', CHF:'CHF', JPY:'¥', AUD:'A$', CAD:'C$', NZD:'NZ$' };
+
+    let fxLive = false, cryptoLive = false, metalsLive = false;
+    let fxTimestamp = '', cryptoTimestamp = '', metalsTimestamp = '';
+    let cryptoSource = 'Binance', metalsSource = '';
+    let direction = 'long';
+    let stopMode  = 'pips';
+    let rrTarget  = 2.0;
+    let cryptoPollTimer = null, metalsPollTimer = null;
+    let manualLots = null;
+
+    const $  = (id) => document.getElementById(id);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    // ─── Fetchers ─────────────────────────────────────────────
+    async function fetchFx() {
+      try {
+        const res = await fetch('https://api.frankfurter.app/latest?from=USD&to=EUR,GBP,CHF,JPY,AUD,CAD,NZD');
+        if (!res.ok) throw new Error('fx');
+        const json = await res.json();
+        if (json && json.rates) {
+          Object.assign(RATES, json.rates, { USD: 1 });
+          for (const [sym, spec] of Object.entries(INSTRUMENTS)) {
+            if (!spec.useLivePrice || spec.base === 'BTC' || spec.base === 'ETH') continue;
+            const baseRate = RATES[spec.base] ?? 1;
+            const quoteRate = RATES[spec.quote] ?? 1;
+            PAIR_PRICES[sym] = quoteRate / baseRate;
+          }
+          fxLive = true;
+          fxTimestamp = new Date(json.date).toLocaleDateString('en-US', { month:'short', day:'numeric' });
+        }
+      } catch { fxLive = false; }
+      updateStatusUI('fx');
+    }
+
+    async function fetchCrypto(pulse = false) {
+      const [binanceRes, cgRes] = await Promise.allSettled([
+        fetch('https://api.binance.com/api/v3/ticker/price?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%5D').then(r => r.ok ? r.json() : null),
+        fetch('https://api.coingecko.com/api/v3/simple/price?ids=pax-gold,kinesis-silver&vs_currencies=usd').then(r => r.ok ? r.json() : null),
+      ]);
+      let cryptoOk = false;
+      if (binanceRes.status === 'fulfilled' && Array.isArray(binanceRes.value)) {
+        const btc = binanceRes.value.find((x) => x.symbol === 'BTCUSDT');
+        const eth = binanceRes.value.find((x) => x.symbol === 'ETHUSDT');
+        if (btc && eth) {
+          PAIR_PRICES['BTC/USD'] = parseFloat(btc.price);
+          PAIR_PRICES['ETH/USD'] = parseFloat(eth.price);
+          cryptoOk = true;
+          cryptoSource = 'Binance';
+        }
+      }
+      if (!cryptoOk) {
+        try {
+          const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd');
+          if (res.ok) {
+            const j = await res.json();
+            if (j?.bitcoin?.usd && j?.ethereum?.usd) {
+              PAIR_PRICES['BTC/USD'] = j.bitcoin.usd;
+              PAIR_PRICES['ETH/USD'] = j.ethereum.usd;
+              cryptoOk = true;
+              cryptoSource = 'CoinGecko';
+            }
+          }
+        } catch {}
+      }
+      cryptoLive = cryptoOk;
+      if (cryptoOk) cryptoTimestamp = new Date().toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+
+      // Metals via CoinGecko PAXG/KAG (only update if market open or first fetch)
+      if (cgRes.status === 'fulfilled' && cgRes.value?.['pax-gold'] && cgRes.value?.['kinesis-silver']) {
+        const marketOpen = isMetalsMarketOpen();
+        const haveValue = PAIR_PRICES['XAU/USD'] != null && PAIR_PRICES['XAG/USD'] != null;
+        if (marketOpen || !haveValue) {
+          PAIR_PRICES['XAU/USD'] = cgRes.value['pax-gold'].usd;
+          PAIR_PRICES['XAG/USD'] = cgRes.value['kinesis-silver'].usd;
+          metalsTimestamp = new Date().toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+          metalsLive = true;
+          metalsSource = 'CoinGecko PAXG/KAG';
+        } else {
+          metalsLive = true;
+          if (!metalsSource) metalsSource = 'CoinGecko PAXG/KAG';
+        }
+        updateStatusUI('metals');
+        if (pulse && marketOpen) {
+          const mDot = $('psMetalsDot');
+          if (mDot) { mDot.classList.add('ps-pulse'); setTimeout(() => mDot.classList.remove('ps-pulse'), 600); }
+        }
+      }
+
+      updateStatusUI('crypto');
+      if (pulse) {
+        const dot = $('psCryptoDot');
+        if (dot && cryptoLive) {
+          dot.classList.add('ps-pulse');
+          setTimeout(() => dot.classList.remove('ps-pulse'), 600);
+        }
+      }
+      const inst = instrumentEl?.value;
+      if (inst === 'BTC/USD' || inst === 'ETH/USD' || inst === 'XAU/USD' || inst === 'XAG/USD') calc();
+    }
+
+    async function fetchMetals(pulse = false) {
+      let success = false;
+      // Try 1: goldprice.org
+      try {
+        const res = await fetch('https://data-asg.goldprice.org/dbXRates/USD');
+        if (res.ok) {
+          const json = await res.json();
+          const item = json?.items?.[0];
+          if (item && typeof item.xauPrice === 'number' && typeof item.xagPrice === 'number') {
+            PAIR_PRICES['XAU/USD'] = item.xauPrice;
+            PAIR_PRICES['XAG/USD'] = item.xagPrice;
+            success = true;
+            metalsSource = 'goldprice.org';
+          }
+        }
+      } catch {}
+      // Try 2: Gemini PAXG
+      if (!success) {
+        try {
+          const res = await fetch('https://api.gemini.com/v1/pricefeed');
+          if (res.ok) {
+            const data = await res.json();
+            const gold = Array.isArray(data) ? data.find((d) => d.pair === 'PAXGUSD') : null;
+            if (gold?.price) {
+              PAIR_PRICES['XAU/USD'] = parseFloat(gold.price);
+              success = true;
+              metalsSource = 'Gemini PAXG';
+            }
+          }
+        } catch {}
+      }
+      // Try 3: Kraken XAUT
+      if (!success) {
+        try {
+          const res = await fetch('https://api.kraken.com/0/public/Ticker?pair=XAUTUSD');
+          if (res.ok) {
+            const json = await res.json();
+            const key = json?.result ? Object.keys(json.result)[0] : null;
+            const px = key && json.result[key]?.c ? parseFloat(json.result[key].c[0]) : 0;
+            if (px > 0) {
+              PAIR_PRICES['XAU/USD'] = px;
+              success = true;
+              metalsSource = 'Kraken XAUT';
+            }
+          }
+        } catch {}
+      }
+      metalsLive = success;
+      if (success) metalsTimestamp = new Date().toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+      updateStatusUI('metals');
+      if (pulse) {
+        const dot = $('psMetalsDot');
+        if (dot && metalsLive) {
+          dot.classList.add('ps-pulse');
+          setTimeout(() => dot.classList.remove('ps-pulse'), 600);
+        }
+      }
+      const inst = instrumentEl?.value;
+      if (inst === 'XAU/USD' || inst === 'XAG/USD') calc();
+    }
+
+    function startCryptoPoll() {
+      if (cryptoPollTimer != null) clearInterval(cryptoPollTimer);
+      cryptoPollTimer = setInterval(() => { if (!document.hidden) fetchCrypto(true); }, 10000);
+    }
+    function startMetalsPoll() {
+      if (metalsPollTimer != null) clearInterval(metalsPollTimer);
+      metalsPollTimer = setInterval(() => { if (!document.hidden) fetchMetals(true); }, 30000);
+    }
+
+    // CME Globex gold market hours (UTC)
+    function isMetalsMarketOpen() {
+      const now = new Date();
+      const day = now.getUTCDay(), hour = now.getUTCHours();
+      if (day === 6) return false;
+      if (day === 0 && hour < 22) return false;
+      if (day === 5 && hour >= 21) return false;
+      if (hour === 21) return false;
+      return true;
+    }
+
+    function updateStatusUI(which) {
+      const lang = currentLang;
+      if (which === 'fx') {
+        const dot = $('psFxDot'), label = $('psFxLabel');
+        dot.className = 'inline-block w-1.5 h-1.5 rounded-full ' + (fxLive ? 'bg-emerald-400' : 'bg-amber-400');
+        label.textContent = fxLive ? 'Frankfurter · ' + fxTimestamp : (lang === 'en' ? 'using fallback' : 'usando fallback');
+      } else if (which === 'crypto') {
+        const dot = $('psCryptoDot'), label = $('psCryptoLabel');
+        const liveTag = $('psCryptoLiveDot'), liveDot = $('psCryptoLive');
+        dot.className = 'inline-block w-1.5 h-1.5 rounded-full ' + (cryptoLive ? 'bg-emerald-400' : 'bg-amber-400');
+        label.textContent = cryptoLive ? cryptoSource + ' · ' + cryptoTimestamp : (lang === 'en' ? 'using fallback' : 'usando fallback');
+        if (cryptoLive) { liveTag.classList.remove('hidden'); liveDot.classList.remove('hidden'); }
+      } else if (which === 'metals') {
+        const dot = $('psMetalsDot'), label = $('psMetalsLabel');
+        const liveTag = $('psMetalsLiveDot'), liveDot = $('psMetalsLive'), closedTag = $('psMetalsClosed');
+        if (dot && label) {
+          const marketOpen = isMetalsMarketOpen();
+          dot.className = 'inline-block w-1.5 h-1.5 rounded-full ' + (
+            !metalsLive ? 'bg-steel-500' :
+            marketOpen ? 'bg-emerald-400' : 'bg-amber-400'
+          );
+          label.textContent = metalsLive ? metalsSource + ' · ' + metalsTimestamp : (lang === 'en' ? 'using fallback' : 'usando fallback');
+          if (metalsLive && liveTag && liveDot) {
+            liveDot.classList.remove('hidden');
+            if (marketOpen) { liveTag.classList.remove('hidden'); if (closedTag) closedTag.classList.add('hidden'); }
+            else            { liveTag.classList.add('hidden');    if (closedTag) closedTag.classList.remove('hidden'); }
+          }
+        }
+      }
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────
+    function convRate(from, to) { return (RATES[to] ?? 1) / (RATES[from] ?? 1); }
+    function getCurrentPrice(symbol) {
+      const spec = INSTRUMENTS[symbol];
+      if (!spec) return 0;
+      return PAIR_PRICES[symbol] ?? spec.fallbackPrice;
+    }
+    function getDecimals(symbol) {
+      const spec = INSTRUMENTS[symbol];
+      if (!spec) return 2;
+      if (spec.pipSize === 0.0001) return 5;
+      if (spec.pipSize === 0.01)   return 3;
+      if (spec.pipSize === 0.001)  return 4;
+      return 2;
+    }
+
+    // ─── DOM refs ─────────────────────────────────────────────
+    const balanceEl    = $('psBalance');
+    const acctCurrEl   = $('psAcctCurr');
+    const riskEl       = $('psRisk');
+    const leverageEl   = $('psLeverage');
+    const instrumentEl = $('psInstrument');
+    const stopPipsEl   = $('psStopPips');
+    const entryPriceEl = $('psEntryPrice');
+    const stopPriceEl  = $('psStopPrice');
+    const rrCustomEl   = $('psRRCustom');
+    const stopUnitEl   = $('psStopUnit');
+    const noteTextEl   = $('psNoteText');
+    const curSymEl     = $('psCurSym');
+    const refreshBtn   = $('psRefresh');
+    const entryLiveBtn = $('psEntryLive');
+    const pipsModeBox  = $('psPipsMode');
+    const pricesModeBox= $('psPricesMode');
+
+    // ─── Toggles ──────────────────────────────────────────────
+    $$('.ps-dir-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        direction = btn.dataset.dir;
+        $$('.ps-dir-btn').forEach((b) => {
+          const isActive = b.dataset.dir === direction;
+          const base = 'ps-dir-btn flex-1 inline-flex items-center justify-center gap-2 font-mono text-[0.72rem] uppercase tracking-[0.18em] transition-colors';
+          if (isActive) {
+            b.className = base + (direction === 'long' ? ' bg-emerald-500/15 text-emerald-400' : ' bg-coral/15 text-coral');
+          } else {
+            b.className = base + ' text-steel-400 hover:text-' + (b.dataset.dir === 'long' ? 'emerald-400' : 'coral');
+          }
+        });
+        calc();
+      });
+    });
+
+    $$('.ps-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopMode = btn.dataset.mode;
+        $$('.ps-mode-btn').forEach((b) => {
+          const isActive = b.dataset.mode === stopMode;
+          b.className = 'ps-mode-btn flex-1 font-mono text-[0.7rem] uppercase tracking-[0.15em] transition-colors '
+            + (isActive ? 'bg-gold/15 text-gold' : 'text-steel-400 hover:text-gold');
+        });
+        pipsModeBox.classList.toggle('hidden', stopMode !== 'pips');
+        pricesModeBox.classList.toggle('hidden', stopMode !== 'prices');
+        calc();
+      });
+    });
+
+    function paintRRButtons() {
+      $$('.ps-rr-btn').forEach((b) => {
+        const isActive = parseFloat(b.dataset.rr || '0') === rrTarget;
+        b.classList.remove('bg-gold/15','text-gold','text-steel-400','hover:text-gold');
+        if (isActive) { b.classList.add('bg-gold/15','text-gold'); b.setAttribute('data-active','1'); }
+        else { b.classList.add('text-steel-400','hover:text-gold'); b.removeAttribute('data-active'); }
+      });
+    }
+    function pulseOrderPlan() {
+      ['psPlanEntryCard','psPlanSLCard'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('ps-flash-card'); void el.offsetWidth; el.classList.add('ps-flash-card');
+      });
+      const tpCard = document.getElementById('psPlanTPCard');
+      if (tpCard) { tpCard.classList.remove('ps-flash-card-strong'); void tpCard.offsetWidth; tpCard.classList.add('ps-flash-card-strong'); }
+    }
+    $$('.ps-rr-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rrTarget = parseFloat(btn.dataset.rr || '2');
+        rrCustomEl.value = '';
+        paintRRButtons();
+        calc();
+        pulseOrderPlan();
+      });
+    });
+    rrCustomEl.addEventListener('input', () => {
+      const v = parseFloat(rrCustomEl.value);
+      if (v > 0) {
+        rrTarget = v;
+        $$('.ps-rr-btn').forEach((b) => b.removeAttribute('data-active'));
+        paintRRButtons();
+        calc();
+        pulseOrderPlan();
+      }
+    });
+    paintRRButtons();
+
+    entryLiveBtn.addEventListener('click', () => {
+      const inst = instrumentEl.value;
+      entryPriceEl.value = getCurrentPrice(inst).toFixed(getDecimals(inst));
+      calc();
+    });
+
+    // ─── Format ───────────────────────────────────────────────
+    function fmtAcct(n) {
+      const ccy = acctCurrEl.value;
+      const sym = CURRENCY_SYMBOLS[ccy] || ccy;
+      const dec = ccy === 'JPY' ? 0 : 2;
+      return sym + n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+    const fmtN   = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+
+    // ─── Core calc ────────────────────────────────────────────
+    function calc() {
+      const balance = parseFloat(balanceEl.value) || 0;
+      const acctCurr = acctCurrEl.value;
+      const riskPct = parseFloat(riskEl.value) || 0;
+      const leverage = parseInt(leverageEl.value) || 1;
+      const inst = instrumentEl.value;
+      const spec = INSTRUMENTS[inst];
+      if (!spec) return;
+
+      curSymEl.textContent = CURRENCY_SYMBOLS[acctCurr] || acctCurr;
+      stopUnitEl.textContent = spec.stopUnit;
+
+      let entry = 0, stopPips = 0;
+      const livePrice = getCurrentPrice(inst);
+
+      if (stopMode === 'pips') {
+        entry = livePrice;
+        stopPips = parseFloat(stopPipsEl.value) || 0;
+      } else {
+        const e = parseFloat(entryPriceEl.value);
+        const s = parseFloat(stopPriceEl.value);
+        entry = e > 0 ? e : livePrice;
+        if (e > 0 && s > 0) {
+          stopPips = Math.abs(e - s) / spec.pipSize;
+          if (s < e) direction = 'long';
+          else if (s > e) direction = 'short';
+        }
+      }
+
+      const sign = direction === 'long' ? 1 : -1;
+      const slPrice = entry - sign * stopPips * spec.pipSize;
+      const tpPips  = stopPips * rrTarget;
+      const tpPrice = entry + sign * tpPips * spec.pipSize;
+
+      const targetRisk = balance * (riskPct / 100);
+      const pipValueQuote = spec.lotSize * spec.pipSize;
+      const pipValueAcct  = pipValueQuote * convRate(spec.quote, acctCurr);
+      const denom = stopPips * pipValueAcct;
+      const autoLots = denom > 0 ? targetRisk / denom : 0;
+
+      const usingManual = manualLots !== null && manualLots > 0;
+      const lots = usingManual ? manualLots : autoLots;
+
+      const units = lots * spec.lotSize;
+      const actualRisk = lots * stopPips * pipValueAcct;
+      const actualRiskPct = balance > 0 ? (actualRisk / balance) * 100 : 0;
+      const potentialProfit = actualRisk * rrTarget;
+      const profitPct = balance > 0 ? (potentialProfit / balance) * 100 : 0;
+      const notionalQuote = units * entry;
+      const notionalAcct  = notionalQuote * convRate(spec.quote, acctCurr);
+      const marginAcct = notionalAcct / leverage;
+      const marginPct  = balance > 0 ? (marginAcct / balance) * 100 : 0;
+
+      // Update Order Plan
+      const dec = getDecimals(inst);
+      const lang = currentLang;
+      $('psPlanEntry').textContent = entry > 0 ? entry.toFixed(dec) : '—';
+      $('psPlanEntryLabel').textContent = stopMode === 'pips'
+        ? (spec.useLivePrice ? 'market · live' : 'market · est.')
+        : (lang === 'en' ? 'limit' : 'limit');
+      $('psPlanSL').textContent = stopPips > 0 ? slPrice.toFixed(dec) : '—';
+      $('psPlanSLLabel').textContent = stopPips > 0
+        ? '−' + fmtN(stopPips, 1) + ' ' + spec.stopUnit + ' · −' + fmtAcct(actualRisk)
+        : '— ' + spec.stopUnit;
+      $('psPlanTP').textContent = stopPips > 0 ? tpPrice.toFixed(dec) : '—';
+      $('psPlanTPLabel').textContent = stopPips > 0
+        ? '+' + fmtN(tpPips, 1) + ' ' + spec.stopUnit + ' · +' + fmtAcct(potentialProfit) + ' · 1:' + fmtN(rrTarget, 1)
+        : '— ' + spec.stopUnit;
+
+      // Price ladder
+      if (stopPips > 0) {
+        const stopDist = stopPips * spec.pipSize;
+        const tpDist   = tpPips   * spec.pipSize;
+        const total = stopDist + tpDist;
+        const entryPct = (stopDist / total) * 100;
+        if (direction === 'long') {
+          $('psLadderSL').style.left = '0%';
+          $('psLadderEntry').style.left = entryPct.toFixed(2) + '%';
+          $('psLadderTP').style.left = '100%';
+          $('psLadderRisk').style.left = '0%';   $('psLadderRisk').style.right = (100 - entryPct).toFixed(2) + '%';
+          $('psLadderReward').style.left = entryPct.toFixed(2) + '%'; $('psLadderReward').style.right = '0%';
+        } else {
+          $('psLadderTP').style.left = '0%';
+          $('psLadderEntry').style.left = (100 - entryPct).toFixed(2) + '%';
+          $('psLadderSL').style.left = '100%';
+          $('psLadderReward').style.left = '0%'; $('psLadderReward').style.right = entryPct.toFixed(2) + '%';
+          $('psLadderRisk').style.left = (100 - entryPct).toFixed(2) + '%'; $('psLadderRisk').style.right = '0%';
+        }
+      }
+
+      // Risk metrics
+      const ofBalance = lang === 'en' ? 'of balance' : 'del balance';
+      $('psResRisk').textContent       = fmtAcct(actualRisk);
+      $('psResRiskPct').textContent    = fmtN(actualRiskPct, 2) + '% ' + ofBalance;
+      const lotsInput = $('psResLots');
+      if (!usingManual && document.activeElement !== lotsInput) lotsInput.value = fmtN(lots, 2);
+      $('psLotsMode').textContent = usingManual ? 'manual' : 'auto';
+      $('psLotsMode').className = 'font-mono text-[0.55rem] uppercase tracking-[0.2em] ' + (usingManual ? 'text-emerald-400' : 'text-steel-600');
+      $('psLotsReset').classList.toggle('hidden', !usingManual);
+      $('psResProfit').textContent     = fmtAcct(potentialProfit);
+      $('psResProfitPct').textContent  = fmtN(profitPct, 2) + '% ' + ofBalance;
+      $('psResPipValue').textContent   = fmtAcct(pipValueAcct);
+      $('psResUnits').textContent      = fmtInt(units);
+      $('psResMargin').textContent     = fmtAcct(marginAcct);
+      $('psResMarginPct').textContent  = fmtN(marginPct, 2) + '% ' + ofBalance;
+      $('psBdStd').textContent   = fmtN(lots, 2)      + ' lots';
+      $('psBdMini').textContent  = fmtN(lots * 10, 1) + ' mini-lots';
+      $('psBdMicro').textContent = fmtInt(lots * 100) + ' micro-lots';
+      $('psNotional').textContent = 'Notional: ' + fmtAcct(notionalAcct);
+
+      // Note
+      const isMetal = inst === 'XAU/USD' || inst === 'XAG/USD';
+      const metalsClosedNote = isMetal && !isMetalsMarketOpen()
+        ? (lang === 'en' ? ' · ⚠ market closed — price frozen at ' + (metalsTimestamp || 'first fetch') : ' · ⚠ mercado cerrado — congelado en ' + (metalsTimestamp || 'primer fetch'))
+        : '';
+      const livePriceTag = (spec.useLivePrice && PAIR_PRICES[inst] != null) ? ' · live ' + livePrice.toFixed(dec) : ' · est. ' + livePrice.toFixed(dec);
+      const lotDesc = '1 lot = ' + spec.lotSize.toLocaleString() + ' ' + spec.base + ' · pip size = ' + spec.pipSize;
+      noteTextEl.textContent = inst + ' · ' + lotDesc + livePriceTag + metalsClosedNote;
+    }
+
+    // ─── Copy to clipboard ────────────────────────────────────
+    function copyText(text) {
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => {});
+      else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+      }
+    }
+    $$('.ps-copy').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.target;
+        if (!target) return;
+        const el = document.getElementById(target);
+        if (!el) return;
+        const val = el.textContent || '';
+        if (val === '—') return;
+        copyText(val);
+        const original = btn.innerHTML;
+        btn.innerHTML = '<span class="text-emerald-400 font-mono text-[0.6rem] uppercase tracking-[0.18em]">✓</span>';
+        setTimeout(() => { btn.innerHTML = original; }, 1100);
+      });
+    });
+    $('psCopyAll').addEventListener('click', () => {
+      const inst = instrumentEl.value;
+      const entry = $('psPlanEntry').textContent || '—';
+      const sl    = $('psPlanSL').textContent || '—';
+      const tp    = $('psPlanTP').textContent || '—';
+      const dir   = direction.toUpperCase();
+      const lots  = $('psResLots').value || '0';
+      const text = inst + ' · ' + dir + ' ' + lots + ' lots\nEntry: ' + entry + '\nSL: ' + sl + '\nTP: ' + tp + ' (1:' + fmtN(rrTarget, 1) + ')';
+      copyText(text);
+      const btn = $('psCopyAll');
+      const original = btn.innerHTML;
+      btn.innerHTML = '<span>' + (I18N[currentLang]['ps.copied'] || '✓ Copied') + '</span>';
+      setTimeout(() => { btn.innerHTML = original; }, 1400);
+    });
+
+    refreshBtn.addEventListener('click', async () => {
+      refreshBtn.textContent = '...';
+      await Promise.all([fetchFx(), fetchCrypto(true), fetchMetals(true)]);
+      calc();
+      refreshBtn.textContent = currentLang === 'en' ? 'Refresh' : 'Refrescar';
+    });
+
+    // Input listeners
+    [balanceEl, acctCurrEl, riskEl, leverageEl, instrumentEl, stopPipsEl, entryPriceEl, stopPriceEl].forEach((el) => {
+      el.addEventListener('input', calc);
+      el.addEventListener('change', calc);
+    });
+
+    // Manual lots override
+    const lotsInputEl = $('psResLots');
+    const lotsResetEl = $('psLotsReset');
+    lotsInputEl.addEventListener('input', () => {
+      const v = parseFloat(lotsInputEl.value);
+      manualLots = (isFinite(v) && v > 0) ? v : null;
+      calc();
+      pulseOrderPlan();
+    });
+    instrumentEl.addEventListener('change', () => { manualLots = null; calc(); });
+    lotsResetEl.addEventListener('click', () => {
+      manualLots = null;
+      lotsInputEl.blur();
+      calc();
+      pulseOrderPlan();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { fetchCrypto(true); fetchMetals(true); }
+    });
+
+    // ─── Init ─────────────────────────────────────────────────
+    (async function init() {
+      await Promise.all([fetchFx(), fetchCrypto(), fetchMetals()]);
+      calc();
+      startCryptoPoll();
+      startMetalsPoll();
+    })();
+  </script>
+</body>
+</html>
