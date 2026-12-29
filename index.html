@@ -906,27 +906,21 @@ Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
     const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
 
     // ─── Core calc ────────────────────────────────────────────
-    function calc() {
-      const balance = parseFloat(balanceEl.value) || 0;
-      const acctCurr = acctCurrEl.value;
-      const riskPct = parseFloat(riskEl.value) || 0;
-      const leverage = parseInt(leverageEl.value) || 1;
-      const inst = instrumentEl.value;
-      const spec = INSTRUMENTS[inst];
-      if (!spec) return;
-
-      curSymEl.textContent = CURRENCY_SYMBOLS[acctCurr] || acctCurr;
-      stopUnitEl.textContent = spec.stopUnit;
-
+    // <plan>
+    // Pure math, no DOM: all inputs in, all numbers out (see tests/plan.test.mjs).
+    // `rates` = units of each currency per 1 USD; `spec` = one entry of INSTRUMENTS.
+    function computePlan(p, rates) {
+      const conv = (from, to) => (rates[to] ?? 1) / (rates[from] ?? 1);
+      const { spec, balance, acctCurr, riskPct, leverage, stopMode, rrTarget, manualLots, livePrice } = p;
+      let direction = p.direction;
       let entry = 0, stopPips = 0;
-      const livePrice = getCurrentPrice(inst);
 
       if (stopMode === 'pips') {
         entry = livePrice;
-        stopPips = parseFloat(stopPipsEl.value) || 0;
+        stopPips = p.stopPips;
       } else {
-        const e = parseFloat(entryPriceEl.value);
-        const s = parseFloat(stopPriceEl.value);
+        const e = p.entryPrice;
+        const s = p.stopPrice;
         entry = e > 0 ? e : livePrice;
         if (e > 0 && s > 0) {
           stopPips = Math.abs(e - s) / spec.pipSize;
@@ -942,7 +936,7 @@ Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
 
       const targetRisk = balance * (riskPct / 100);
       const pipValueQuote = spec.lotSize * spec.pipSize;
-      const pipValueAcct  = pipValueQuote * convRate(spec.quote, acctCurr);
+      const pipValueAcct  = pipValueQuote * conv(spec.quote, acctCurr);
       const denom = stopPips * pipValueAcct;
       const autoLots = denom > 0 ? targetRisk / denom : 0;
 
@@ -955,9 +949,38 @@ Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
       const potentialProfit = actualRisk * rrTarget;
       const profitPct = balance > 0 ? (potentialProfit / balance) * 100 : 0;
       const notionalQuote = units * entry;
-      const notionalAcct  = notionalQuote * convRate(spec.quote, acctCurr);
+      const notionalAcct  = notionalQuote * conv(spec.quote, acctCurr);
       const marginAcct = notionalAcct / leverage;
       const marginPct  = balance > 0 ? (marginAcct / balance) * 100 : 0;
+
+      return { entry, stopPips, direction, slPrice, tpPips, tpPrice, targetRisk, pipValueAcct,
+               autoLots, usingManual, lots, units, actualRisk, actualRiskPct, potentialProfit,
+               profitPct, notionalAcct, marginAcct, marginPct };
+    }
+    // </plan>
+
+    function calc() {
+      const balance = parseFloat(balanceEl.value) || 0;
+      const acctCurr = acctCurrEl.value;
+      const riskPct = parseFloat(riskEl.value) || 0;
+      const leverage = parseInt(leverageEl.value) || 1;
+      const inst = instrumentEl.value;
+      const spec = INSTRUMENTS[inst];
+      if (!spec) return;
+
+      curSymEl.textContent = CURRENCY_SYMBOLS[acctCurr] || acctCurr;
+      stopUnitEl.textContent = spec.stopUnit;
+
+      const livePrice = getCurrentPrice(inst);
+      const plan = computePlan({
+        spec, balance, acctCurr, riskPct, leverage, stopMode, rrTarget, manualLots, livePrice, direction,
+        stopPips: parseFloat(stopPipsEl.value) || 0,
+        entryPrice: parseFloat(entryPriceEl.value),
+        stopPrice: parseFloat(stopPriceEl.value),
+      }, RATES);
+      direction = plan.direction;
+      const { entry, stopPips, slPrice, tpPips, tpPrice, usingManual, lots, units, actualRisk,
+              actualRiskPct, potentialProfit, profitPct, pipValueAcct, notionalAcct, marginAcct, marginPct } = plan;
 
       // Update Order Plan
       const dec = getDecimals(inst);
