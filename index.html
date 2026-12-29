@@ -905,6 +905,15 @@ Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
     const fmtN   = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
     const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
 
+    // Expose the state of every toggle group to assistive tech (colours alone do not).
+    function syncPressed() {
+      const set = (sel, isOn) => $$(sel).forEach((b) => b.setAttribute('aria-pressed', isOn(b) ? 'true' : 'false'));
+      set('.lang-btn',    (b) => b.dataset.lang === currentLang);
+      set('.ps-dir-btn',  (b) => b.dataset.dir === direction);
+      set('.ps-mode-btn', (b) => b.dataset.mode === stopMode);
+      set('.ps-rr-btn',   (b) => parseFloat(b.dataset.rr) === rrTarget);
+    }
+
     // ─── Core calc ────────────────────────────────────────────
     // <plan>
     // Pure math, no DOM: all inputs in, all numbers out (see tests/plan.test.mjs).
@@ -1050,6 +1059,7 @@ Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
       const livePriceTag = (spec.useLivePrice && PAIR_PRICES[inst] != null) ? ' · live ' + livePrice.toFixed(dec) : ' · est. ' + livePrice.toFixed(dec);
       const lotDesc = '1 lot = ' + spec.lotSize.toLocaleString() + ' ' + spec.base + ' · pip size = ' + spec.pipSize;
       noteTextEl.textContent = inst + ' · ' + lotDesc + livePriceTag + metalsClosedNote;
+      syncPressed();
     }
 
     // ─── Copy to clipboard ────────────────────────────────────
