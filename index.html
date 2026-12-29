@@ -959,10 +959,13 @@ Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
     }
     // </plan>
 
+    // Clamp to the range each field declares: min/max attributes alone do not stop typing 500 in "Risk %".
+    const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
     function calc() {
-      const balance = parseFloat(balanceEl.value) || 0;
+      const balance = clamp(parseFloat(balanceEl.value) || 0, 0, 100000000);
       const acctCurr = acctCurrEl.value;
-      const riskPct = parseFloat(riskEl.value) || 0;
+      const riskPct = clamp(parseFloat(riskEl.value) || 0, 0, 100);
       const leverage = parseInt(leverageEl.value) || 1;
       const inst = instrumentEl.value;
       const spec = INSTRUMENTS[inst];
@@ -974,7 +977,7 @@ Profit $     = Riesgo $ × R:R                          (si TP se ejecuta)</pre>
       const livePrice = getCurrentPrice(inst);
       const plan = computePlan({
         spec, balance, acctCurr, riskPct, leverage, stopMode, rrTarget, manualLots, livePrice, direction,
-        stopPips: parseFloat(stopPipsEl.value) || 0,
+        stopPips: clamp(parseFloat(stopPipsEl.value) || 0, 0, 100000),
         entryPrice: parseFloat(entryPriceEl.value),
         stopPrice: parseFloat(stopPriceEl.value),
       }, RATES);
