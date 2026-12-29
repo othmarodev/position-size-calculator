@@ -66,16 +66,16 @@ Currency conversion uses cross-rates from a single USD-based table refreshed dai
 
 | Source | What | Refresh | Reliability |
 |--------|------|---------|-------------|
-| **Frankfurter** (ECB) | FX rates | Daily | High — official central bank data |
+| **Frankfurter** (ECB) | FX rates (`api.frankfurter.dev/v1`) | Daily | High — official central bank data |
 | **Binance** | BTC, ETH | 10s polling | High — direct exchange ticker |
 | **CoinGecko** | BTC, ETH fallback | 10s polling | Medium — aggregator |
-| **goldprice.org** | XAU, XAG | 30s polling | High — spot reference |
+| **goldprice.org** | XAU, XAG | 30s polling | Variable — often refuses browser requests (403 / no CORS header), so the cascade below takes over |
 | **Gemini PAXG** | XAU fallback | 30s polling | Medium — tokenized gold ±0.5% |
 | **Kraken XAUT** | XAU fallback 2 | 30s polling | Medium — tokenized gold ±0.3% |
 | **CoinGecko PAXG/KAG** | Metals secondary | 10s polling | Medium |
 | Indexes (US30, NDX, SPX500) | — | constant estimate | Low — verify with broker |
 
-All sources are CORS-open and require no auth. **Indexes use constant estimates** because no good public API exists — for serious index sizing, verify your broker's contract specs.
+No source needs an API key, but not every one answers from a browser (see goldprice.org above), which is why metals fall back through Gemini and Kraken. **Indexes use constant estimates** because no good public API exists — for serious index sizing, verify your broker's contract specs.
 
 ## ✦ Tech
 
@@ -83,7 +83,19 @@ All sources are CORS-open and require no auth. **Indexes use constant estimates*
 - **One dependency** — Tailwind via CDN (for the dense styling). No npm, no build, no framework.
 - **Custom canvas-free design** — pure HTML/CSS for the price ladder and all visual elements
 - **Bilingual i18n** — embedded ES/EN dictionary, instant switching
+- **Input limits** — balance, risk % and stop distance are clamped to their declared ranges
+- **Accessibility** — language, direction, stop mode and R:R toggles expose `aria-pressed`
 - **Pause when hidden** — `visibilitychange` pauses polling when the tab isn't active
+
+## ✦ Tests
+
+The sizing math lives in one pure function (`computePlan`, between the `<plan>` markers in `index.html`). The tests check it against hand-computed values: pip value conversion for JPY and non-USD accounts, gold and index contract sizes, SL/TP direction, prices mode, manual lots and margin. No browser, no dependencies:
+
+```bash
+node --test tests/*.test.mjs
+```
+
+They run in CI on every push and pull request.
 
 ## ✦ Browser support
 
